@@ -29,7 +29,7 @@ const { evaluate, sleep, screenshot: shot } = cdp;
  * 4ᵉ édition basculera à son tour dans l'historique.
  */
 const EDITIONS = {
-  quatre: { fin: "2026-12-31T23:59:59+01:00", debut: "2026-12-01T00:00:00+01:00" },
+  quatre: { fin: "2026-12-13T00:00:00+01:00", debut: "2026-12-12T15:00:00+01:00" },
   trois: { fin: "2026-09-06T00:00:00+01:00", debut: "2026-09-05T15:00:00+01:00" },
 };
 
@@ -45,21 +45,43 @@ const passees = Object.entries(EDITIONS)
 const ATTENDU = {
   eyebrow: "NOS ÉVÉNEMENTS",
   titreSection: "Ce qui se passe bientôt.",
-  badge4: "[ 4E ÉDITION · GAME PARTY ]",
+  badge4: "[ 4E ÉDITION · GAME NIGHT ]",
   aVenirBadge: "[ À VENIR ]",
-  lead4: "La 4ᵉ édition se prépare. La date se confirme bientôt.",
+  lead4:
+    "Une soirée autour du Loup-Garou, des jeux de société et de la convivialité, de 15h à minuit.",
+  /* Tout est arrêté depuis les affiches : la fiche doit maintenant TOUT dire.
+     La dernière ligne porte le tarif et sa note — deux formules de ticket,
+     un seul grand nombre. */
   specs4: [
-    ["[ DATE ]", "décembre 2026 · à confirmer"],
-    ["[ LIEU ]", "communiqué aux inscrits"],
+    ["[ DATE ]", "samedi 12 décembre 2026"],
+    ["[ HORAIRE ]", "15h00 → 00h00"],
+    ["[ LIEU ]", "Akogbato"],
+    [
+      "[ TICKETS ]",
+      "3 000 FCFA Standard — accès, jeux, activités et cocktail de bienvenue. Premium 5 000 FCFA : tout le Standard, restauration incluse.",
+    ],
+  ],
+  programme4: [
+    "Loup-Garou",
+    "Jeux de société",
+    "Tournoi d'échecs",
+    "Tournoi de UNO",
+    "Cocktail de bienvenue",
   ],
   titrePasse: "Éditions passées",
   badgePasse: "[ PASSÉE ]",
   nomSeo3: "Comlan Community — 3e édition présentiel",
   groupe: "https://chat.whatsapp.com/EZwmZf6LCzQ5UYRhkg06OW",
-  /* Date non arrêtée : la bande affiche le mois, jamais un « J−77 » calculé
-     sur une borne technique. */
-  compte: "DÉCEMBRE 2026",
-  ctaSansBilletterie: "En savoir plus",
+  billetterie: "https://tike229.com/e/game-night-4",
+  hoteBilletterie: "tike229.com",
+  ctaBilletterie: "Prendre ton ticket",
+  afficheAlt: /^Affiche de la Game Night 4/,
+  /* La date est arrêtée : la bande compte vraiment les jours. Le motif couvre
+     les quatre états que `countdownLabel` sait produire — ce script doit
+     rester juste la veille, le jour même et pendant la soirée. */
+  compte: /J−\d+|DEMAIN|AUJOURD'HUI|EN COURS/,
+  compteParle: /dans \d+ jours|demain|aujourd'hui|en cours/,
+  ctaBande: "Réserver",
 };
 
 await cdp.viewport({ width: 1440, height: 900 });
@@ -106,29 +128,48 @@ const dom = await evaluate(`(() => {
   const panneau = section.querySelector("li > div");
   const orbite = section.querySelector(".photo-ring");
 
+  /* La fiche contient désormais le bloc des tournois, qui a ses propres
+     listes de définitions, ses propres cartes et ses propres boutons. Sans ce
+     filtre, « la fiche technique » ramassait aussi les specs des tournois et
+     « l'édition passée » comptait quatre cartes au lieu d'une : le test
+     parlait encore de l'édition, mais mesurait autre chose.
+
+     On exclut donc explicitement tout ce qui appartient aux tournois. Ils ont
+     leur propre script — checks/tournois.mjs. */
+  const TOURNOIS = 'section[aria-labelledby="tournois-heading"]';
+  const horsTournois = (el) => !el.closest(TOURNOIS);
+  const propres = (racine, selecteur) =>
+    [...(racine?.querySelectorAll(selecteur) ?? [])].filter(horsTournois);
+
   /* Le bloc d'historique : repéré par son titre, pas par une position dans le
      DOM — un sélecteur positionnel casserait au premier réagencement. */
   const h3s = [...section.querySelectorAll("h3")];
   const titrePasse = h3s.map(clean).find((t) => t === "Éditions passées");
-  const cartes = [...section.querySelectorAll("ul li .group")];
+  /* Les cartes de tournoi portent la même classe "group" que les cartes
+     d'édition — c'est la même brique de design, le sélecteur seul ne peut
+     donc pas les distinguer. On écarte celles des tournois, et il ne reste
+     que l'historique : le panneau de l'édition à venir, lui, n'est pas une
+     carte. */
+  const cartes = propres(section, "ul li .group");
 
   return {
     eyebrow: clean(section.querySelector("p.font-mono")),
     titreSection: clean(document.getElementById("evenements-title")),
 
     /* --- Bloc à venir --- */
-    badges: [...(panneau?.querySelectorAll("p span") ?? [])].map(clean),
+    badges: propres(panneau, "p span").map(clean),
     titre: clean(panneau?.querySelector("h3")),
     lead: clean(panneau?.querySelector("h3 + p")),
-    specs: [...(panneau?.querySelectorAll("dl > div") ?? [])].map((row) => [
+    specs: propres(panneau, "dl > div").map((row) => [
       clean(row.querySelector("dt")), clean(row.querySelector("dd")),
     ]),
-    /* Un programme ou une affiche apparaîtraient ici s'ils existaient. */
-    programme: [...(panneau?.querySelectorAll("ul li") ?? [])].map(clean),
+    programme: propres(panneau, "ul li").map(clean),
     afficheDansPanneau: !!panneau?.querySelector("figure img"),
-    mentionBilletterie: [...(panneau?.querySelectorAll("p") ?? [])]
-      .map(clean).some((t) => t && t.startsWith("billetterie")),
-    ctas: [...(panneau?.querySelectorAll("a") ?? [])].map((a) => ({
+    afficheAlt: panneau?.querySelector("figure img")?.getAttribute("alt") ?? null,
+    afficheSrc: panneau?.querySelector("figure img")?.getAttribute("src") ?? null,
+    mentionBilletterie: propres(panneau, "p")
+      .map(clean).find((t) => t && t.startsWith("billetterie")) ?? null,
+    ctas: propres(panneau, "a").map((a) => ({
       href: a.getAttribute("href"),
       label: clean(a),
       target: a.getAttribute("target"),
@@ -232,32 +273,57 @@ check(
 );
 check("accroche exacte", dom.lead === ATTENDU.lead4, dom.lead);
 
-/* Le cœur de cette passe : une édition dont rien n'est arrêté ne doit rien
-   inventer, et ne doit pas non plus laisser de trou. */
+/* Le cœur de cette passe : tout est arrêté depuis les affiches, la fiche doit
+   donc tout dire — et rien de plus que ce que les affiches annoncent. */
 check(
-  "fiche technique réduite aux 2 faits connus (date au mois, lieu)",
+  "fiche technique complète : date, horaire, lieu, tarifs",
   same(dom.specs, ATTENDU.specs4),
   dom.specs.map((s) => s.join(" ")).join(" · "),
 );
+/* Un visiteur qui ne lit que cette ligne doit comprendre qu'il y a DEUX
+   formules et ce que la seconde ajoute. Le grand nombre seul ne le dit pas. */
+const ligneTarif = dom.specs.find(([label]) => label === "[ TICKETS ]")?.[1] ?? "";
 check(
-  "aucune ligne de tarif inventée",
-  !dom.specs.some(([label]) => label === "[ ENTRÉE ]"),
-  dom.specs.map(([l]) => l).join(" "),
+  "les deux formules de ticket sont annoncées, Premium compris",
+  ligneTarif.includes("3 000") &&
+    ligneTarif.includes("5 000") &&
+    ligneTarif.includes("restauration incluse"),
+  ligneTarif,
 );
-check("aucun programme inventé", dom.programme.length === 0, `${dom.programme.length} étiquette(s)`);
+/* Le montant et sa note sont deux `span` voisins : sans espace explicite entre
+   eux, une synthèse vocale lit « 3 000 FCFAStandard ». */
 check(
-  "aucune affiche fantôme : le panneau prend toute la largeur",
-  dom.afficheDansPanneau === false,
+  "le montant ne se colle pas à sa note dans le texte accessible",
+  !/FCFAStandard/.test(ligneTarif),
+  ligneTarif.slice(0, 40),
 );
 check(
-  "pas de billetterie annoncée tant qu'elle n'existe pas",
-  dom.mentionBilletterie === false,
+  "programme exact, repris des affiches",
+  same(dom.programme, ATTENDU.programme4),
+  dom.programme.join(" · ") || "aucune étiquette",
+);
+check(
+  "l'affiche officielle est dans le panneau, avec un alt qui décrit la soirée",
+  dom.afficheDansPanneau === true && ATTENDU.afficheAlt.test(dom.afficheAlt ?? ""),
+  dom.afficheAlt?.slice(0, 50) ?? "affiche absente",
+);
+check(
+  "affiche servie par l'optimiseur d'images",
+  (dom.afficheSrc ?? "").startsWith("/_next/image"),
+  dom.afficheSrc?.slice(0, 40),
+);
+/* La billetterie est un domaine tiers : on annonce où mène le clic. */
+check(
+  "la billetterie est annoncée avec son domaine",
+  (dom.mentionBilletterie ?? "").includes(ATTENDU.hoteBilletterie),
+  dom.mentionBilletterie,
 );
 
 const ctaPrincipal = dom.ctas[0];
 check(
-  "sans billetterie, le CTA principal mène au groupe WhatsApp",
-  ctaPrincipal?.href === ATTENDU.groupe &&
+  "le CTA principal mène à la billetterie, en nouvel onglet sûr",
+  ctaPrincipal?.href === ATTENDU.billetterie &&
+    ctaPrincipal?.label === ATTENDU.ctaBilletterie &&
     ctaPrincipal?.target === "_blank" &&
     ctaPrincipal?.rel === "noopener noreferrer",
   ctaPrincipal ? `${ctaPrincipal.label} → ${ctaPrincipal.href}` : "CTA absent",
@@ -352,16 +418,34 @@ check(
   dom.interdits.length ? `trouvé : ${dom.interdits.join(", ")}` : "aucune",
 );
 
+/* Les deux éditions ont désormais une date arrêtée : les deux se déclarent. */
+const datees = Object.keys(EDITIONS).length;
 check(
-  "données structurées : seulement les éditions datées",
-  dom.jsonLd.length === passees.length,
-  `${dom.jsonLd.length} Event déclaré(s) pour ${passees.length} édition(s) datée(s)`,
+  "données structurées : une entrée par édition datée",
+  dom.jsonLd.length === datees,
+  `${dom.jsonLd.length} Event déclaré(s) pour ${datees} édition(s) datée(s)`,
 );
-const ld = dom.jsonLd[0];
+const bornes = Object.values(EDITIONS).map((e) => e.debut);
 check(
-  "Event : dates réelles, présentiel, tarif et billetterie",
+  "aucune date inventée : chaque Event porte la borne réelle de son édition",
+  dom.jsonLd.length > 0 && dom.jsonLd.every((e) => bornes.includes(e.startDate)),
+  dom.jsonLd.map((e) => e.startDate).join(" · ") || "—",
+);
+const ld4 = dom.jsonLd.find((e) => e.startDate === EDITIONS.quatre.debut);
+check(
+  "Event de la Game Night 4 : dates, présentiel, tarif d'entrée et billetterie",
+  ld4 &&
+    ld4.endDate === EDITIONS.quatre.fin &&
+    ld4.eventAttendanceMode === "https://schema.org/OfflineEventAttendanceMode" &&
+    ld4.offers?.price === 3000 &&
+    ld4.offers?.priceCurrency === "XOF" &&
+    ld4.offers?.url === ATTENDU.billetterie,
+  ld4 ? `${ld4.startDate} · ${ld4.offers?.price} ${ld4.offers?.priceCurrency}` : "—",
+);
+const ld = dom.jsonLd.find((e) => e.startDate === EDITIONS.trois.debut);
+check(
+  "Event de la 3e édition : dates réelles, présentiel, tarif et billetterie",
   ld &&
-    ld.startDate === EDITIONS.trois.debut &&
     ld.endDate === EDITIONS.trois.fin &&
     ld.eventAttendanceMode === "https://schema.org/OfflineEventAttendanceMode" &&
     ld.offers?.price === 2000 &&
@@ -370,32 +454,31 @@ check(
 );
 check(
   "Event : aucune adresse inventée, seulement le pays",
-  ld && ld.location?.address?.addressCountry === "BJ" && !ld.location?.address?.streetAddress,
+  dom.jsonLd.length > 0 &&
+    dom.jsonLd.every(
+      (e) =>
+        e.location?.address?.addressCountry === "BJ" &&
+        !e.location?.address?.streetAddress,
+    ),
   ld ? JSON.stringify(ld.location?.address) : "—",
-);
-check(
-  "aucune startDate déclarée pour l'édition sans date",
-  !dom.jsonLd.some((e) => e.startDate === EDITIONS.quatre.debut),
-  dom.jsonLd.map((e) => e.startDate).join(" · ") || "—",
 );
 
 check("aucun débordement horizontal", dom.overflow <= 0, `${dom.overflow}px`);
 
 /* ====================================== DISPOSITIF D'ANNONCE (haut de page) */
 check(
-  "la bande affiche le mois, pas un compte à rebours calculé sur une borne technique",
-  (alerte?.visible ?? "").includes(ATTENDU.compte) && !/J−\d/.test(alerte?.visible ?? ""),
+  "la bande compte vraiment les jours, sur la date arrêtée",
+  ATTENDU.compte.test(alerte?.visible ?? ""),
   alerte?.visible,
 );
 check(
-  "sans billetterie, la bande ne promet pas « Réserver »",
-  (alerte?.visible ?? "").includes(ATTENDU.ctaSansBilletterie) &&
-    !(alerte?.visible ?? "").includes("Réserver"),
+  "la billetterie étant ouverte, la bande invite à réserver",
+  (alerte?.visible ?? "").includes(ATTENDU.ctaBande),
   alerte?.visible,
 );
 check(
-  "la bande mène au groupe WhatsApp, en nouvel onglet sûr",
-  alerte?.href === ATTENDU.groupe &&
+  "la bande mène à la billetterie, en nouvel onglet sûr",
+  alerte?.href === ATTENDU.billetterie &&
     alerte?.target === "_blank" &&
     alerte?.rel === "noopener noreferrer",
   `${alerte?.href} (${alerte?.rel})`,
@@ -405,9 +488,11 @@ check(
   alerte?.liens === 1 && alerte?.cibleH >= 44,
   `${alerte?.liens} lien · cible ${alerte?.cibleH}px`,
 );
+/* « J−12 » est une notation visuelle : une synthèse vocale la lit « J moins
+   douze ». Le nom accessible doit dire « dans 12 jours ». */
 check(
   "nom accessible en langage parlé, sans « J moins »",
-  (alerte?.nomAccessible ?? "").includes("en décembre 2026") &&
+  ATTENDU.compteParle.test(alerte?.nomAccessible ?? "") &&
     !/J−/.test(alerte?.nomAccessible ?? ""),
   alerte?.nomAccessible,
 );

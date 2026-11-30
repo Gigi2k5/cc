@@ -9,12 +9,13 @@ import { GradientText } from "@/components/ui/GradientText";
 import { Magnetic } from "@/components/ui/Magnetic";
 import { Reveal } from "@/components/ui/Reveal";
 import { SectionTitle } from "@/components/ui/SectionTitle";
-import { CTA, EVENEMENTS, WHATSAPP, type Evenement } from "@/lib/content";
+import { CTA, EVENEMENTS, TOURNOIS, WHATSAPP, type Evenement } from "@/lib/content";
 import { pastEvenements, upcomingEvenements } from "@/lib/evenements";
 import { SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 
 import { EventOrbit } from "./EventOrbit";
+import { TournoisBloc } from "./Tournois";
 
 /**
  * Le seul contenu daté du site — et sa mémoire.
@@ -209,17 +210,36 @@ function EventPanel({ event }: { event: Evenement }) {
                 <dt className="w-23 shrink-0 font-mono text-[0.625rem] tracking-[0.16em] text-gris sm:w-26 sm:text-[0.6875rem] sm:tracking-[0.18em]">
                   {event.price.label}
                 </dt>
-                <dd className="flex items-baseline gap-2.5">
-                  <span className="font-accent text-[1.75rem] leading-none text-craie sm:text-[2.125rem]">
-                    {event.price.amount}
+                <dd>
+                  <span className="flex items-baseline gap-2.5">
+                    <span className="font-accent text-[1.75rem] leading-none text-craie sm:text-[2.125rem]">
+                      {event.price.amount}
+                    </span>
+                    {/* Espace explicite : sans lui le texte accessible vaut
+                        « 2 000FCFA » d'un seul tenant. En conteneur flex, un
+                        nœud de texte vide n'est pas rendu — l'espacement reste
+                        celui du `gap`, rien ne bouge à l'écran. */}{" "}
+                    <span className="font-mono text-xs tracking-[0.1em] text-gris sm:text-[0.8125rem]">
+                      {event.price.currency}
+                    </span>
                   </span>
-                  {/* Espace explicite : sans lui le texte accessible vaut
-                      « 2 000FCFA » d'un seul tenant. En conteneur flex, un nœud
-                      de texte vide n'est pas rendu — l'espacement reste celui du
-                      `gap`, rien ne bouge à l'écran. */}{" "}
-                  <span className="font-mono text-xs tracking-[0.1em] text-gris sm:text-[0.8125rem]">
-                    {event.price.currency}
-                  </span>
+                  {/* Deux formules de ticket tiennent ici plutôt que dans une
+                      ligne de spec à elles : le Premium est une variante du
+                      tarif, pas une caractéristique de plus de la soirée.
+
+                      L'espace explicite sépare la note du montant dans le
+                      texte accessible : sans lui, la ligne se lit « 3 000
+                      FCFAStandard — accès… » d'un seul tenant. Le `block` de
+                      la note la pose sur sa propre ligne, l'espace ne déplace
+                      donc rien à l'écran. */}
+                  {event.price.note ? (
+                    <>
+                      {" "}
+                      <span className="mt-2.5 block max-w-[44ch] font-mono text-[0.6875rem] leading-[1.75] text-gris">
+                        {event.price.note}
+                      </span>
+                    </>
+                  ) : null}
                 </dd>
               </div>
             ) : null}
@@ -313,6 +333,14 @@ function EventPanel({ event }: { event: Evenement }) {
           ) : null}
         </div>
       </div>
+
+      {/* Hors de la grille, donc sur toute la largeur du panneau : les deux
+          cartes de tournoi ont besoin de la place que la colonne de gauche
+          n'a pas, et elles concernent autant l'affiche que la fiche.
+
+          Rattaché à l'édition par son slug : une autre édition n'affiche
+          rien, sans que personne ait à y penser. */}
+      {event.slug === TOURNOIS.evenementSlug ? <TournoisBloc /> : null}
     </div>
   );
 }
@@ -444,7 +472,11 @@ function EventJsonLd({ events }: { events: readonly Evenement[] }) {
     ...(event.poster ? { image: `${SITE_URL}${event.poster.src}` } : {}),
     location: {
       "@type": "Place",
-      name: EVENEMENTS.place,
+      /* Le quartier quand il est public, la formule d'attente sinon. On ne
+         déclare jamais d'adresse postale : un quartier n'en est pas une, et
+         en inventer une pour faire bonne figure tromperait le moteur comme le
+         visiteur. */
+      name: event.placeName ?? EVENEMENTS.place,
       address: { "@type": "PostalAddress", addressCountry: "BJ" },
     },
     organizer: {

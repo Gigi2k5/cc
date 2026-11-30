@@ -34,6 +34,21 @@ export const WHATSAPP = {
 } as const;
 
 /**
+ * Un lien WhatsApp dont le message est déjà écrit.
+ *
+ * Le site est statique : il ne peut ni tenir une liste d'inscrits, ni afficher
+ * un nombre de places restantes qui soit vrai. Plutôt qu'un formulaire qui
+ * ferait semblant, on ouvre la conversation avec la phrase exacte — celui qui
+ * reçoit sait immédiatement de quel tournoi il s'agit.
+ */
+export function whatsappAvecMessage(
+  message: string,
+  numero: string = WHATSAPP.primary.href,
+): string {
+  return `${numero}?text=${encodeURIComponent(message)}`;
+}
+
+/**
  * Comptes réseaux. Facebook et Medium restent des placeholders tant que leurs
  * adresses exactes ne sont pas connues (§ points ouverts).
  *
@@ -302,6 +317,14 @@ type EvenementBase = {
   end: string;
   watermark: string;
   specs: readonly EvenementSpec[];
+  /**
+   * Le lieu, quand il est public. Les données structurées le déclarent alors
+   * nommément au lieu de la formule d'attente de `EVENEMENTS.place`.
+   *
+   * Porté par l'édition et non par la section : la 3ᵉ s'est tenue sous la
+   * règle « communiqué aux inscrits », et rien ne doit la réécrire après coup.
+   */
+  placeName?: string;
   /** Absent tant que le tarif n'est pas arrêté. */
   price?: {
     label: string;
@@ -310,6 +333,11 @@ type EvenementBase = {
     /** Pour les données structurées uniquement. */
     value: number;
     code: string;
+    /**
+     * Ce que le tarif recouvre, quand une seule ligne ne suffit pas — par
+     * exemple deux formules de ticket. Absent, rien n'est rendu.
+     */
+    note?: string;
   };
   /** Absent tant que le programme n'est pas arrêté. */
   programme?: readonly string[];
@@ -419,34 +447,59 @@ export const EVENEMENTS = {
   ],
   items: [
     {
-      slug: "edition-4-game-party",
-      seoName: "Comlan Community — 4e édition Game Party",
-      badge: "[ 4E ÉDITION · GAME PARTY ]",
-      dateShort: "12.26",
-      alertTitle: "4E ÉDITION GAME PARTY",
-      alertTitleShort: "4E ÉDITION",
-      heroTitle: "4ᵉ édition Game Party",
-      heroMeta: "décembre 2026 · date à confirmer",
-      titleBefore: "En décembre, on remet",
-      titleAccent: "le couvert",
+      slug: "edition-4-game-night",
+      seoName: "Comlan Community — Game Night 4",
+      badge: "[ 4E ÉDITION · GAME NIGHT ]",
+      dateShort: "12.12",
+      alertTitle: "GAME NIGHT 4",
+      alertTitleShort: "GAME NIGHT 4",
+      alertMeta: "SAM 12 DÉC",
+      heroTitle: "Game Night 4",
+      heroMeta: "samedi 12 décembre · 15h → 00h · dès 3 000 FCFA",
+      titleBefore: "Le 12 décembre, on joue",
+      titleAccent: "pour gagner",
       titleAfter: ".",
-      lead: "La 4ᵉ édition se prépare. La date se confirme bientôt.",
-      /* Bornes techniques, pas une date annoncée : voir `dateStatus`. Le jour
-         où la date tombe, ces deux champs et `dateStatus` suffisent — le
-         compte à rebours, la bande et les données structurées se rallument
-         seuls. */
-      start: "2026-12-01T00:00:00+01:00",
-      end: "2026-12-31T23:59:59+01:00",
-      dateStatus: "a-confirmer",
-      countdownFallback: "DÉCEMBRE 2026",
-      countdownFallbackSpoken: "en décembre 2026",
-      watermark: "12.2026",
+      lead: "Une soirée autour du Loup-Garou, des jeux de société et de la convivialité, de 15h à minuit.",
+      start: "2026-12-12T15:00:00+01:00",
+      end: "2026-12-13T00:00:00+01:00",
+      dateStatus: "confirme",
+      watermark: "12.12.2026",
       specs: [
-        { label: "[ DATE ]", value: "décembre 2026 · à confirmer" },
-        { label: "[ LIEU ]", value: "communiqué aux inscrits" },
+        { label: "[ DATE ]", value: "samedi 12 décembre 2026" },
+        { label: "[ HORAIRE ]", value: "15h00", to: "00h00" },
+        { label: "[ LIEU ]", value: "Akogbato" },
       ],
-      /* Ni tarif, ni programme, ni billetterie : rien n'est arrêté. Les
-         champs restent absents plutôt que remplis d'approximations. */
+      placeName: "Akogbato",
+      price: {
+        label: "[ TICKETS ]",
+        amount: "3 000",
+        currency: "FCFA",
+        value: 3000,
+        code: "XOF",
+        /* Deux formules, un seul grand nombre : le Young Serif porte le prix
+           d'entrée, la note dit ce que chacune ouvre. Écrire « dès 3 000 » dans
+           le nombre lui-même le rendrait illisible à cette taille. */
+        note: "Standard — accès, jeux, activités et cocktail de bienvenue. Premium 5 000 FCFA : tout le Standard, restauration incluse.",
+      },
+      programme: [
+        "Loup-Garou",
+        "Jeux de société",
+        "Tournoi d'échecs",
+        "Tournoi de UNO",
+        "Cocktail de bienvenue",
+      ],
+      ticket: {
+        href: "https://tike229.com/e/game-night-4",
+        label: "Prendre ton ticket",
+        host: "tike229.com",
+      },
+      poster: {
+        src: "/evenements/game-night-4.jpg",
+        alt: "Affiche de la Game Night 4 de Comlan Community : samedi 12 décembre, de 15h à minuit à Akogbato, ticket Standard 3 000 FCFA, ticket Premium 5 000 FCFA avec restauration incluse.",
+        width: 890,
+        height: 1080,
+        caption: "affiche officielle · Game Night 4",
+      },
     },
     {
       slug: "edition-3-presentiel",
@@ -515,6 +568,335 @@ export const EVENEMENTS = {
       },
     },
   ] satisfies readonly Evenement[],
+} as const;
+
+/* --------------------------------------------------------------------------
+   Tournois de la Game Night 4 — UNO et échecs.
+
+   Deux niveaux de lecture, une seule source :
+
+   - dans la fiche de l'édition, les quatre faits qui décident si on s'inscrit
+     (places, format, horaire, lot) ;
+   - sur /tournois, le règlement entier, celui que l'arbitre ouvre le jour J
+     pour trancher un litige.
+
+   Le règlement est un RÉSUMÉ FIDÈLE du document de travail, pas sa copie : les
+   mentions « à confirmer » et les rôles à désigner n'ont rien à faire sur une
+   page publique. Ce qui n'est pas arrêté n'est pas écrit — même règle que pour
+   une édition sans date (voir `Evenement`).
+   -------------------------------------------------------------------------- */
+
+/** Un bloc de règlement : un titre, puis de la prose, une liste, ou les deux. */
+export type ReglementBloc = {
+  titre: string;
+  corps?: string;
+  points?: readonly string[];
+};
+
+export type Tournoi = {
+  slug: string;
+  nom: string;
+  badge: string;
+  lead: string;
+  specs: readonly EvenementSpec[];
+  image: { src: string; alt: string; width: number; height: number };
+  /**
+   * Le message WhatsApp pré-rempli. Le site est statique : il ne peut pas
+   * tenir une liste d'inscrits ni un compteur de places qui soit vrai. Plutôt
+   * qu'un faux formulaire, on ouvre la conversation avec la phrase déjà
+   * écrite — c'est l'organisateur qui tient la liste, et il le sait.
+   */
+  inscription: { label: string; message: string };
+  /** Les sections du règlement propres à ce tournoi, pour /tournois. */
+  reglement: readonly ReglementBloc[];
+};
+
+export const TOURNOIS = {
+  /** L'édition qui porte ces tournois. La fiche d'une autre n'affiche rien. */
+  evenementSlug: "edition-4-game-night",
+  heading: "Les tournois de la soirée",
+  lead: "Deux compétitions se jouent en même temps, à partir de 17h15. La participation est incluse dans ton ticket, sans frais supplémentaire.",
+  /** La contrainte qui change une décision : on choisit, on ne fait pas les deux. */
+  unSeul: "On ne s'inscrit qu'à un seul des deux.",
+  dateLimite: "Inscriptions jusqu'au samedi 12 décembre.",
+  horairesNote: "Les horaires sont indicatifs et peuvent être ajustés le jour même.",
+  lienReglement: { href: "/tournois", label: "Lire le règlement complet" },
+  items: [
+    {
+      slug: "uno",
+      nom: "Tournoi de UNO",
+      badge: "[ TOURNOI · UNO ]",
+      lead: "Trois tables de quatre, puis une finale à trois. Le cumul des +2 et des +4 est autorisé.",
+      specs: [
+        { label: "[ PLACES ]", value: "12" },
+        { label: "[ FORMAT ]", value: "3 tables de 4, puis finale à 3" },
+        { label: "[ HORAIRE ]", value: "17h15", to: "18h00" },
+        { label: "[ LOT ]", value: "Bon d'achat à la crêperie" },
+      ],
+      image: {
+        src: "/evenements/tournois/uno.jpg",
+        alt: "Une main de cartes UNO tenue en éventail, quatre +2 de couleurs différentes, devant la pioche et la défausse posées sur la table.",
+        width: 736,
+        height: 1308,
+      },
+      inscription: {
+        label: "M'inscrire au UNO",
+        message:
+          "Bonjour, je veux m'inscrire au tournoi de UNO de la Game Night 4.",
+      },
+      reglement: [
+        {
+          titre: "Format",
+          corps:
+            "Les 12 joueurs sont répartis par tirage au sort sur 3 tables de 4. Chaque table joue une partie, et son gagnant se qualifie pour la finale à 3, qui se joue en une seule partie. À moins de 12 joueurs, les tables sont de 3 ou 4 ; en dessous de 8 joueurs, on joue sur un seul tableau.",
+        },
+        {
+          titre: "Avant de jouer",
+          corps:
+            "Chaque joueur reçoit 7 cartes. On retourne la première carte de la pioche — si c'est un joker ou une carte d'action, on la remet dans la pioche et on en retourne une autre. Le joueur à gauche du donneur commence.",
+        },
+        {
+          titre: "Déroulement",
+          corps:
+            "On pose une carte de la même couleur, du même chiffre ou du même symbole que la dernière posée. Si on ne peut pas jouer, on pioche une carte : on la pose tout de suite si elle est jouable, sinon on passe. Quand la pioche est vide, la défausse est mélangée pour en faire une nouvelle.",
+        },
+        {
+          titre: "Les cartes spéciales",
+          points: [
+            "Passe-tour : le joueur suivant passe son tour.",
+            "Inversion : le sens du jeu change.",
+            "+2 : le joueur suivant pioche 2 cartes et passe son tour, sauf s'il cumule.",
+            "Joker : on choisit la couleur.",
+            "Joker +4 : on choisit la couleur et le joueur suivant pioche 4 cartes. Il ne se joue que si on n'a aucune carte de la couleur en cours — sauf pour cumuler sur un autre +4.",
+          ],
+        },
+        {
+          titre: "Le cumul",
+          points: [
+            "Un +2 se cumule avec un +2, un +4 avec un +4.",
+            "On ne mélange jamais les +2 et les +4.",
+            "Le total s'additionne et passe au joueur suivant, qui peut cumuler à son tour. Celui qui ne peut pas cumuler pioche le total et passe son tour.",
+            "Une carte inversion ne renvoie pas un +2 ni un +4 : il faut cumuler ou piocher.",
+          ],
+        },
+        {
+          titre: "Dire « UNO »",
+          corps:
+            "En posant son avant-dernière carte, le joueur doit dire « UNO ». S'il oublie et qu'un autre joueur le signale avant que le joueur suivant ne joue, il pioche 2 cartes.",
+        },
+        {
+          titre: "Fin de partie",
+          corps:
+            "La partie s'arrête quand un joueur pose sa dernière carte : il gagne la table. La durée maximale est de 20 minutes. Passé ce délai, c'est le joueur qui a le moins de cartes en main qui gagne. À égalité, on compte les cartes restantes — les chiffres à leur valeur, passe-tour, inversion et +2 à 20 points, les jokers à 50 points. Le plus petit total gagne.",
+        },
+        {
+          titre: "Déroulé prévu",
+          corps: "Tirage des tables vers 17h15, finale vers 18h00.",
+        },
+      ],
+    },
+    {
+      slug: "echecs",
+      nom: "Tournoi d'échecs",
+      badge: "[ TOURNOI · ÉCHECS ]",
+      lead: "Huit joueurs, élimination directe, dix minutes par joueur. Pièce touchée, pièce jouée.",
+      specs: [
+        { label: "[ PLACES ]", value: "8" },
+        { label: "[ FORMAT ]", value: "Élimination directe, 4 échiquiers" },
+        { label: "[ CADENCE ]", value: "10 minutes par joueur" },
+        { label: "[ HORAIRE ]", value: "17h15", to: "18h30" },
+        { label: "[ LOT ]", value: "Au choix du gagnant" },
+      ],
+      image: {
+        src: "/evenements/tournois/echecs.jpg",
+        alt: "Illustration : une main en costume repose une pièce sur un échiquier, face au roi adverse, sur fond rouge.",
+        width: 896,
+        height: 1344,
+      },
+      inscription: {
+        label: "M'inscrire aux échecs",
+        message:
+          "Bonjour, je veux m'inscrire au tournoi d'échecs de la Game Night 4.",
+      },
+      reglement: [
+        {
+          titre: "Format",
+          corps:
+            "8 joueurs, élimination directe, tableau tiré au sort : 4 quarts de finale, 2 demi-finales, 1 finale. Les règles officielles s'appliquent — roque, prise en passant, promotion.",
+        },
+        {
+          titre: "Matériel et cadence",
+          corps:
+            "4 échiquiers et des chronos : les téléphones suffisent. Chaque joueur dispose de 10 minutes.",
+        },
+        {
+          titre: "Pendant la partie",
+          points: [
+            "Les couleurs sont tirées au sort. Les blancs commencent.",
+            "Pièce touchée, pièce jouée.",
+            "Un coup illégal se corrige dès qu'il est signalé. Au deuxième coup illégal, la partie est perdue.",
+            "Temps écoulé : la partie est perdue — nulle si l'adversaire n'a pas assez de pièces pour faire mat.",
+            "Ni conseils ni commentaires pendant les parties. Le public reste silencieux.",
+          ],
+        },
+        {
+          titre: "En cas de nulle",
+          corps:
+            "On rejoue une partie rapide de 3 minutes par joueur, couleurs inversées. Si elle est encore nulle, le joueur qui avait les noirs gagne.",
+        },
+        {
+          titre: "Nombre minimum",
+          corps:
+            "Il faut au moins 4 joueurs pour que le tournoi se tienne. En dessous, les échiquiers restent en jeu libre.",
+        },
+        {
+          titre: "Déroulé prévu",
+          corps:
+            "Quarts de finale vers 17h15, demi-finales vers 17h50, finale vers 18h30.",
+        },
+      ],
+    },
+  ] satisfies readonly Tournoi[],
+
+  /** Les règles qui valent pour les deux tournois. */
+  commun: [
+    {
+      titre: "Qui peut s'inscrire",
+      corps:
+        "L'inscription est réservée aux personnes qui ont payé leur ticket, Standard ou Premium. Les places sont attribuées dans l'ordre des inscriptions ; au-delà, on passe sur liste d'attente. Les inscriptions sont ouvertes jusqu'au samedi 12 décembre.",
+    },
+    {
+      titre: "Un seul tournoi par personne",
+      corps:
+        "Les deux tournois se jouent en même temps. On ne peut donc s'inscrire qu'à un seul des deux.",
+    },
+    {
+      titre: "Désistement",
+      corps:
+        "Si quelqu'un se désiste, la première personne de la liste d'attente prend sa place. Il faut prévenir avant le jour J.",
+    },
+    {
+      titre: "Présence",
+      corps:
+        "Les joueurs doivent être là 10 minutes avant le début. Un joueur absent à l'appel de sa partie perd après 3 minutes de retard.",
+    },
+    {
+      titre: "L'arbitre",
+      corps:
+        "Chaque tournoi a son arbitre. Sa décision est finale. On en discute calmement, et jamais devant tout le monde.",
+    },
+    {
+      titre: "Fair-play",
+      corps:
+        "Ni insultes, ni tricherie. Un joueur qui triche ou perturbe le tournoi peut être exclu par l'arbitre.",
+    },
+    {
+      titre: "Et si on ne joue pas",
+      corps:
+        "La participation est volontaire. Ceux qui ne jouent pas profitent des jeux libres, de la musique et de l'ambiance.",
+    },
+  ] satisfies readonly ReglementBloc[],
+
+  /** Ce que gagne chaque champion. Rien d'autre que ce qui est arrêté. */
+  lots: {
+    titre: "Les lots",
+    lead: "Un lot pour le champion du UNO, un pour le champion des échecs — qui choisit le sien parmi trois. Remise des prix pendant le repas.",
+    /**
+     * Les quatre lots, en images.
+     *
+     * L'ordre compte : le bon crêperie d'abord, parce qu'il est le lot du UNO
+     * et qu'il n'y a pas de choix à faire ; viennent ensuite les trois options
+     * des échecs. Chaque carte porte son tournoi en étiquette — sans ça, quatre
+     * images alignées se lisent comme quatre lots pour tout le monde.
+     */
+    items: [
+      {
+        slug: "creperie",
+        chip: "[ UNO · LE LOT ]",
+        nom: "Bon pour des crêpes",
+        detail: "Chez La Krêperie Spéciale. Valeur annoncée le jour J.",
+        image: {
+          src: "/evenements/tournois/lots/creperie.webp",
+          alt: "Bon partenaire Game Night 4 : un bon pour des crêpes chez La Krêperie Spéciale.",
+          width: 1200,
+          height: 675,
+        },
+      },
+      {
+        slug: "maillot",
+        chip: "[ ÉCHECS · AU CHOIX ]",
+        nom: "Un maillot",
+        detail: "Le club, c'est le gagnant qui le choisit.",
+        image: {
+          src: "/evenements/tournois/lots/maillot.webp",
+          alt: "Lot Game Night 4 : un maillot de football, au choix du gagnant, parmi plusieurs clubs.",
+          width: 1200,
+          height: 675,
+        },
+      },
+      {
+        slug: "forfait-internet",
+        chip: "[ ÉCHECS · AU CHOIX ]",
+        nom: "Un forfait internet",
+        detail: "De la data, tout simplement.",
+        image: {
+          src: "/evenements/tournois/lots/forfait-internet.webp",
+          alt: "Lot Game Night 4 : un forfait internet, de la data pour le téléphone du gagnant.",
+          width: 1200,
+          height: 675,
+        },
+      },
+      {
+        slug: "ticket-game-night-5",
+        chip: "[ ÉCHECS · AU CHOIX ]",
+        nom: "La moitié d'un ticket",
+        detail: "Un ticket Standard pour la Game Night 5, à moitié prix.",
+        image: {
+          src: "/evenements/tournois/lots/ticket-game-night-5.webp",
+          alt: "Lot Game Night 4 : un ticket Standard pour la Game Night 5, la prochaine édition.",
+          width: 1200,
+          height: 675,
+        },
+      },
+    ],
+    blocs: [
+      {
+        titre: "Champion du UNO",
+        corps:
+          "Un bon d'achat à La Krêperie Spéciale. Sa valeur est annoncée le jour J. Le bon précise sa durée de validité et le nom du gagnant.",
+      },
+      {
+        titre: "Champion des échecs",
+        corps:
+          "Un lot d'environ 5 000 FCFA, choisi par le gagnant le jour J parmi :",
+        points: [
+          "un forfait internet",
+          "la moitié d'un ticket Standard pour la prochaine édition",
+          "un maillot",
+        ],
+      },
+      {
+        titre: "Remise des lots",
+        corps:
+          "Les lots sont remis aux gagnants pendant le repas, à la remise des prix. Ils ne sont ni échangeables, ni remboursables.",
+      },
+    ] satisfies readonly ReglementBloc[],
+    /** Le partenaire du lot UNO, nommé et vérifiable. */
+    partenaire: {
+      nom: "La Krêperie Spéciale",
+      href: "https://www.instagram.com/la_krepe_rie_speciale/",
+      label: "La Krêperie Spéciale sur Instagram",
+    },
+  },
+
+  /** En-tête de la page /tournois. */
+  page: {
+    eyebrow: "Game Night 4",
+    title: "Règlement des tournois",
+    lead: "Deux tournois, UNO et échecs, le samedi 12 décembre à partir de 17h15. Voici exactement comment ils se jouent.",
+    retour: "Retour à l'événement",
+    sectionCommun: "Règles communes",
+  },
 } as const;
 
 /* --------------------------------------------------------------------------
@@ -657,11 +1039,11 @@ export const FOOTER_COLUMNS = [
   {
     title: "Navigation",
     links: [
-      { label: "À propos", href: "#a-propos" },
-      { label: "Ce qu'on fait", href: "#ce-quon-fait" },
-      { label: "Boutiques", href: "#boutiques" },
-      { label: "Communauté", href: "#communaute" },
-      { label: "FAQ", href: "#faq" },
+      { label: "À propos", href: "/#a-propos" },
+      { label: "Ce qu'on fait", href: "/#ce-quon-fait" },
+      { label: "Boutiques", href: "/#boutiques" },
+      { label: "Communauté", href: "/#communaute" },
+      { label: "FAQ", href: "/#faq" },
     ],
   },
   {
@@ -676,8 +1058,8 @@ export const FOOTER_COLUMNS = [
     title: "Communauté",
     links: [
       { label: "Groupe WhatsApp", href: WHATSAPP.group.href },
-      { label: "Loup-Garou", href: "#communaute" },
-      { label: "Événements", href: "#evenements" },
+      { label: "Loup-Garou", href: "/#communaute" },
+      { label: "Événements", href: "/#evenements" },
     ],
   },
 ] as const;

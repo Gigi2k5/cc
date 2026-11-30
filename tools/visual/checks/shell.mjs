@@ -136,6 +136,31 @@ check(
 );
 await shot("m1-nav-closed");
 
+/**
+ * Attend que l'opacité d'un élément cesse de changer — c'est-à-dire que sa
+ * transition soit terminée — au lieu de parier sur une durée.
+ */
+async function attendreOpaciteStable(id, { limite = 10_000, pas = 150 } = {}) {
+  const lire = () =>
+    evaluate(
+      `getComputedStyle(document.getElementById(${JSON.stringify(id)})).opacity`,
+    );
+
+  let precedente = await lire();
+  let stables = 0;
+  for (let passe = 0; passe * pas < limite; passe++) {
+    await sleep(pas);
+    const courante = await lire();
+    /* Deux lectures identiques d'affilée : la transition ne bouge plus. On
+       exige aussi d'être sorti de 0, sinon un panneau qui n'a jamais commencé
+       à s'ouvrir passerait pour « stable ». */
+    stables = courante === precedente ? stables + 1 : 0;
+    precedente = courante;
+    if (stables >= 2 && courante !== "0") return courante;
+  }
+  return precedente;
+}
+
 /* ouverture du panneau par un vrai clic */
 const box = await evaluate(`(() => {
   const b = document.querySelector('header button[aria-controls="nav-panel"]').getBoundingClientRect();
@@ -146,10 +171,19 @@ for (const type of ["mousePressed", "mouseReleased"]) {
     type, x: box.x, y: box.y, button: "left", clickCount: 1,
   });
 }
-/* Ouverture = rendu React puis fondu de 300 ms. Sous rendu logiciel, avec la
+/* Ouverture = rendu React, puis fondu de 300 ms. Sous rendu logiciel, avec la
    scène 3D et les révélations sur la même page, la chaîne met plus d'une
-   seconde à s'exécuter. */
-await sleep(2500);
+   seconde à s'exécuter — et bien davantage quand la machine sort tout juste
+   d'un build.
+ *
+ * Un `sleep` fixe ne peut donc pas convenir : réglé à 2,5 s il passait sur une
+ * machine au repos et mesurait EN PLEIN FONDU (opacité 0,78) sur une machine
+ * chargée, faisant échouer un panneau qui s'ouvrait parfaitement. Un filet de
+ * sécurité qui accuse à tort est pire que pas de filet.
+ *
+ * On attend donc l'état, pas une durée : l'opacité cesse de bouger. Jusqu'à
+ * 10 s, mais en pratique on repart dès que le fondu est terminé. */
+await attendreOpaciteStable("nav-panel");
 
 const opened = await evaluate(`(() => {
   const panel = document.getElementById("nav-panel");

@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "NODE_ENV=production next build",
+    "start": "NODE_ENV=production next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "check:shell": "bash tools/visual/run.sh checks/shell.mjs",
@@ -14,6 +14,7 @@
     "shots": "bash tools/visual/run.sh checks/shots.mjs",
     "check:community": "bash tools/visual/run.sh checks/community.mjs",
     "check:evenements": "bash tools/visual/run.sh checks/evenements.mjs",
+    "check:tournois": "bash tools/visual/run.sh checks/tournois.mjs",
     "check:boutiques": "bash tools/visual/run.sh checks/boutiques.mjs",
     "check:faq": "bash tools/visual/run.sh checks/faq-contact.mjs",
     "check:motion": "bash tools/visual/run.sh checks/motion.mjs",
@@ -22,6 +23,7 @@
     "check:breakpoints": "bash tools/visual/run.sh checks/breakpoints.mjs",
     "check:responsive": "bash tools/visual/run.sh checks/responsive.mjs",
     "check:responsive:touch": "POINTER=coarse bash tools/visual/run.sh checks/responsive.mjs",
+    "check:responsive:tournois": "bash tools/visual/run.sh checks/responsive-tournois.mjs",
     "shots:sections": "bash tools/visual/run.sh checks/shots-nouveau.mjs",
     "shots:boutiques": "node tools/visual/shoot-boutiques.mjs"
   },

@@ -413,6 +413,521 @@ body[data-alert="on"] {
     animation: glow-breathe 3.6s var(--ease-standard) infinite;
   }
 
+  /* ------------------------------------------------------------------
+     La boîte à cadeaux des lots (voir LotsCadeau.tsx).
+
+     Le JS n'écrit que des NOMBRES sur `.cadeau` : `--pl` (ouverture du
+     couvercle), `--g` (lumière), `--intro` (invitation), puis `--d0…--d3` et
+     `--a0…--a3` (position de chaque lot sur le tapis, signée et absolue).
+     Toute la géométrie se calcule ici. Le navigateur n'a donc qu'un style à
+     relire par frame, et ne déplace que des couches composées : translate,
+     scale, rotate, opacity — jamais de largeur, jamais de position.
+
+     ⚠️ Les valeurs par défaut ci-dessous décrivent l'état FINAL lisible :
+     boîte ouverte, couvercle posé, premier lot dans la cavité. C'est ce que
+     voient un navigateur sans JS et quelqu'un qui réduit les animations.
+     ------------------------------------------------------------------ */
+  .cadeau {
+    --pl: 1;
+    --g: 1;
+    --intro: 0;
+    --d0: 0;
+    --a0: 0;
+    --d1: 1;
+    --a1: 1;
+    --d2: 2;
+    --a2: 2;
+    --d3: 3;
+    --a3: 3;
+    /* Où le couvercle se pose, en fraction de sa propre taille.
+
+       En haut à GAUCHE, et à moitié hors du cadre. Posé en haut à droite, il
+       recouvrait la moitié de la cavité — donc les lots — et passait sous la
+       légende. Ici il ne mord que sur l'angle du rebord, et le cadre le coupe
+       comme le ferait une photo : on comprend qu'il a été posé là, à côté. */
+    --lid-x: -66%;
+    --lid-y: -60%;
+    --lid-r: -15deg;
+  }
+
+  @media (width < 64rem) {
+    .cadeau {
+      /* Sur téléphone la boîte occupe presque toute la largeur : le couvercle
+         part plus haut que loin, sinon il quitterait l'écran entièrement. */
+      --lid-x: -38%;
+      --lid-y: -74%;
+      --lid-r: -11deg;
+    }
+  }
+
+  /* ---------------------------------------------- Piste et épinglage */
+  .cadeau[data-anime="true"] .cadeau-piste {
+    /* La scène épinglée + ~3 écrans de défilement pour la jouer. */
+    height: 400svh;
+  }
+
+  .cadeau[data-anime="true"] .cadeau-scene {
+    position: sticky;
+    top: var(--nav-h);
+    height: calc(100svh - var(--nav-h));
+    display: flex;
+    align-items: center;
+    padding-block: 16px;
+  }
+
+  @media (width < 64rem) {
+    .cadeau[data-anime="true"] .cadeau-piste {
+      height: 340svh;
+    }
+  }
+
+  /* ----------------------------------------------------- Le panneau rouge */
+  .cadeau-panneau {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    display: grid;
+    grid-template-rows: auto auto;
+    overflow: hidden;
+    border-radius: var(--radius-lg);
+    /* Trois couches : deux trames croisées très fines pour la texture de
+       tissu de la photo de référence, puis l'éclairage — clair derrière la
+       boîte, presque noir dans les angles. */
+    background:
+      repeating-linear-gradient(45deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 4px),
+      radial-gradient(110% 85% at 32% 42%, #e3150a 0%, #b30f00 42%, #6a0700 78%, #3d0400 100%);
+    box-shadow: inset 0 0 140px rgb(0 0 0 / 0.45);
+  }
+
+  .cadeau:not([data-anime="true"]) .cadeau-panneau {
+    padding-block: 48px;
+  }
+
+  .cadeau[data-anime="true"] .cadeau-panneau {
+    height: 100%;
+    grid-template-rows: 1fr auto;
+  }
+
+  @media (width >= 64rem) {
+    .cadeau-panneau,
+    .cadeau[data-anime="true"] .cadeau-panneau {
+      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-rows: 1fr;
+    }
+  }
+
+  /* La légende passe toujours devant la boîte et son couvercle. */
+  .cadeau-colonne-boite {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    padding: 40px 24px 16px;
+  }
+
+  .cadeau-colonne-texte {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    align-content: center;
+    padding: 8px 28px 36px;
+  }
+
+  @media (width >= 64rem) {
+    .cadeau-colonne-boite {
+      padding: 48px;
+    }
+    .cadeau-colonne-texte {
+      padding: 48px 56px 48px 8px;
+    }
+  }
+
+  /* ------------------------------------------------------------ La boîte */
+  .cadeau-boite {
+    --taille: min(72vw, 360px);
+    position: relative;
+    width: var(--taille);
+    aspect-ratio: 1;
+  }
+
+  .cadeau[data-anime="true"] .cadeau-boite {
+    --taille: min(74vw, 42svh);
+  }
+
+  @media (width >= 64rem) {
+    .cadeau-boite,
+    .cadeau[data-anime="true"] .cadeau-boite {
+      --taille: min(30vw, 52svh, 440px);
+    }
+  }
+
+  .cadeau-ombre-sol {
+    position: absolute;
+    inset: 6%;
+    border-radius: 8px;
+    background: rgb(0 0 0 / 0.6);
+    filter: blur(26px);
+    translate: 4% 7%;
+  }
+
+  /* Le rebord blanc : le haut des quatre parois, vu de dessus. */
+  .cadeau-rebord {
+    position: absolute;
+    inset: 0;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #fdfbf7 0%, #ece6dd 55%, #d9d1c5 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.8),
+      0 2px 0 rgb(0 0 0 / 0.08);
+  }
+
+  /* Les bouts de ruban qui passent par-dessus le rebord, au milieu de chaque
+     côté — ce qui reste visible du ruban une fois le couvercle ôté. */
+  .cadeau-ruban-bord {
+    position: absolute;
+    background: linear-gradient(90deg, #a50f00, #f21a05 45%, #c81100);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+  .cadeau-ruban-bord--haut,
+  .cadeau-ruban-bord--bas {
+    left: 50%;
+    width: 11%;
+    height: 7.5%;
+    translate: -50% 0;
+  }
+  .cadeau-ruban-bord--haut {
+    top: -1.5%;
+  }
+  .cadeau-ruban-bord--bas {
+    bottom: -1.5%;
+  }
+  .cadeau-ruban-bord--gauche,
+  .cadeau-ruban-bord--droite {
+    top: 50%;
+    height: 11%;
+    width: 7.5%;
+    translate: 0 -50%;
+    background: linear-gradient(180deg, #a50f00, #f21a05 45%, #c81100);
+  }
+  .cadeau-ruban-bord--gauche {
+    left: -1.5%;
+  }
+  .cadeau-ruban-bord--droite {
+    right: -1.5%;
+  }
+
+  /* La cavité : l'intérieur rouge, éclairé depuis le haut à gauche. */
+  .cadeau-cavite {
+    position: absolute;
+    inset: 6.5%;
+    overflow: hidden;
+    border-radius: 2px;
+    background: radial-gradient(95% 95% at 62% 66%, #e51400 0%, #ad0e00 52%, #6e0700 100%);
+  }
+
+  .cadeau-lueur {
+    position: absolute;
+    inset: -25%;
+    background: radial-gradient(
+      closest-side,
+      rgb(255 230 180 / 0.7),
+      rgb(255 140 60 / 0.25) 55%,
+      transparent 78%
+    );
+    mix-blend-mode: screen;
+    opacity: var(--g);
+  }
+
+  /* Les parois, posées PAR-DESSUS les lots : l'ombre que le rebord projette
+     dans la boîte tombe aussi sur eux. C'est ce détail qui les met DEDANS. */
+  .cadeau-parois {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.28),
+      inset 2px 0 0 rgb(255 255 255 / 0.18),
+      inset 24px 30px 38px rgb(0 0 0 / 0.5),
+      inset -3px -3px 10px rgb(0 0 0 / 0.3);
+  }
+
+  /* ------------------------------------------------------- Le tapis */
+  .cadeau-lot {
+    position: absolute;
+    left: 8%;
+    top: 50%;
+    width: 84%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 6px;
+    box-shadow:
+      0 14px 26px rgb(0 0 0 / 0.45),
+      0 0 0 1px rgb(255 255 255 / 0.14);
+    /* `-50%` centre le lot ; chaque unité de `--d` le décale d'une hauteur
+       de lot et un peu plus, pour que le suivant dépasse juste du bas. */
+    translate: 0 calc(-50% + var(--d) * 118%);
+    scale: calc(1 - min(var(--a), 1) * 0.12);
+    rotate: calc(var(--d) * -4deg);
+    opacity: calc(1 - clamp(0, (var(--a) - 0.85) * 2.5, 1));
+  }
+
+  /* ----------------------------------------------------- Le couvercle */
+  .cadeau-couvercle,
+  .cadeau-couvercle-ombre {
+    position: absolute;
+    inset: -3.5%;
+    border-radius: 5px;
+    /* Le soulèvement : une bosse qui culmine à mi-course. Le couvercle monte
+       vers le lecteur, puis redescend se poser. */
+    --lift: calc(var(--pl) * (1 - var(--pl)) * 4);
+    translate: calc(var(--pl) * var(--lid-x)) calc(var(--pl) * var(--lid-y));
+    rotate: calc(var(--pl) * var(--lid-r));
+  }
+
+  .cadeau-couvercle {
+    scale: calc(1 + var(--lift) * 0.13);
+    background: linear-gradient(145deg, #fffdf9 0%, #f1ebe2 55%, #ddd5c9 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 -3px 6px rgb(0 0 0 / 0.08);
+  }
+
+  /* L'ombre du couvercle est un élément à part, et non une `box-shadow` : une
+     ombre qui s'étale à chaque frame obligerait à repeindre le couvercle.
+     Ici on ne fait que déplacer et estomper une couche déjà floutée. */
+  .cadeau-couvercle-ombre {
+    background: rgb(0 0 0 / 0.55);
+    filter: blur(18px);
+    /* Plus le couvercle monte, plus son ombre s'élargit — par `scale`, pas par
+       `margin` : une marge animée relancerait la mise en page à chaque frame. */
+    scale: calc(1 + var(--lift) * 0.08);
+    translate:
+      calc(var(--pl) * var(--lid-x) + 2% + var(--lift) * 6%)
+      calc(var(--pl) * var(--lid-y) + 4% + var(--lift) * 10%);
+    opacity: calc(0.55 - var(--lift) * 0.25);
+  }
+
+  .cadeau-ruban {
+    position: absolute;
+    background: linear-gradient(90deg, #a50f00, #ff2a10 45%, #c81100);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+  .cadeau-ruban--h {
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 12%;
+    translate: 0 -50%;
+    background: linear-gradient(180deg, #a50f00, #ff2a10 45%, #c81100);
+  }
+  .cadeau-ruban--v {
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 12%;
+    translate: -50% 0;
+  }
+
+  .cadeau-noeud {
+    position: absolute;
+    left: 24%;
+    top: 24%;
+    width: 52%;
+    height: 52%;
+    filter: drop-shadow(0 6px 8px rgb(0 0 0 / 0.35));
+  }
+
+  /* ----------------------------------------------------- Les textes */
+  .cadeau-intro,
+  .cadeau-legendes {
+    grid-area: 1 / 1;
+  }
+
+  .cadeau-intro {
+    opacity: var(--intro);
+    translate: 0 calc((1 - var(--intro)) * -14px);
+  }
+
+  .cadeau:not([data-anime="true"]) .cadeau-intro {
+    display: none;
+  }
+
+  .cadeau-fleche {
+    margin-top: 24px;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    color: rgb(245 243 239 / 0.7);
+    animation: cadeau-fleche 1.6s var(--ease-standard) infinite;
+  }
+
+  .cadeau-compteur {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.18em;
+    color: rgb(245 243 239 / 0.75);
+  }
+
+  .cadeau-chip {
+    margin-top: 16px;
+  }
+
+  .cadeau-titre {
+    margin-top: 16px;
+    font-family: var(--font-impact);
+    font-size: clamp(1.75rem, 7vw, 2.4rem);
+    line-height: 1.05;
+    color: var(--color-craie);
+    text-wrap: balance;
+  }
+
+  .cadeau-detail {
+    margin-top: 12px;
+    max-width: 30ch;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: rgb(245 243 239 / 0.82);
+  }
+
+  @media (width >= 64rem) {
+    .cadeau-titre {
+      font-size: clamp(2rem, 3.4vw, 2.9rem);
+    }
+  }
+
+  /* --------------------------------------------- Écrans bas : on resserre.
+
+     Une scène épinglée doit tenir dans UNE hauteur d'écran. Sur un téléphone
+     court (iPhone SE : 568px, moins la nav), boîte et légende empilées
+     dépassaient de 35px — la fin du texte n'aurait jamais été lue, puisqu'on
+     ne peut pas faire défiler une scène épinglée pour voir ce qui dépasse. */
+  @media (width < 64rem) and (height <= 700px) {
+    .cadeau[data-anime="true"] .cadeau-boite {
+      --taille: min(64vw, 32svh);
+    }
+    .cadeau[data-anime="true"] .cadeau-colonne-boite {
+      padding: 22px 20px 6px;
+    }
+    .cadeau[data-anime="true"] .cadeau-colonne-texte {
+      padding: 4px 22px 18px;
+    }
+    .cadeau[data-anime="true"] .cadeau-titre {
+      margin-top: 10px;
+      font-size: 1.6rem;
+    }
+    .cadeau[data-anime="true"] .cadeau-chip {
+      margin-top: 10px;
+    }
+    .cadeau[data-anime="true"] .cadeau-detail {
+      margin-top: 8px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+    .cadeau[data-anime="true"] .cadeau-points {
+      margin-top: 16px;
+    }
+    .cadeau[data-anime="true"] .cadeau-fleche {
+      margin-top: 12px;
+    }
+  }
+
+  /* ------------------------------------- Téléphone en paysage : deux colonnes.
+
+     390px de haut, moins la nav : il reste moins de 300px. Empilées, la boîte
+     et la légende ne tiendraient jamais. Côte à côte, chacune a toute la
+     hauteur — c'est la mise en page du grand écran, à l'échelle du
+     téléphone. */
+  @media (640px <= width < 64rem) and (height <= 540px) {
+    .cadeau-panneau,
+    .cadeau[data-anime="true"] .cadeau-panneau {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr;
+    }
+    .cadeau {
+      --lid-x: -66%;
+      --lid-y: -60%;
+      --lid-r: -15deg;
+    }
+    .cadeau[data-anime="true"] .cadeau-boite {
+      --taille: min(36vw, 60svh);
+    }
+    .cadeau[data-anime="true"] .cadeau-colonne-boite {
+      padding: 16px;
+    }
+    .cadeau[data-anime="true"] .cadeau-colonne-texte {
+      padding: 16px 28px 16px 4px;
+    }
+    .cadeau[data-anime="true"] .cadeau-titre {
+      margin-top: 8px;
+      font-size: 1.5rem;
+    }
+    .cadeau[data-anime="true"] .cadeau-chip {
+      margin-top: 8px;
+    }
+    .cadeau[data-anime="true"] .cadeau-detail {
+      margin-top: 6px;
+      font-size: 0.8125rem;
+      line-height: 1.45;
+    }
+    .cadeau[data-anime="true"] .cadeau-points {
+      margin-top: 12px;
+    }
+    .cadeau[data-anime="true"] .cadeau-fleche {
+      margin-top: 8px;
+    }
+  }
+
+  .cadeau-legendes {
+    display: grid;
+  }
+
+  .cadeau-legende {
+    grid-area: 1 / 1;
+    /* Une légende n'existe qu'une fois la boîte ouverte, et seulement pour le
+       lot qui est au centre. */
+    opacity: calc(var(--pl) * (1 - min(var(--a) * 2.2, 1)));
+    translate: 0 calc(var(--d) * 18px);
+  }
+
+  .cadeau-points {
+    grid-row: 2;
+    display: flex;
+    gap: 8px;
+    margin-top: 32px;
+    opacity: var(--pl);
+  }
+
+  .cadeau-point {
+    position: relative;
+    width: 30px;
+    height: 3px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgb(255 255 255 / 0.22);
+  }
+
+  .cadeau-point::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-craie);
+    transform-origin: left;
+    scale: calc(1 - min(var(--a), 1)) 1;
+  }
+
+  .cadeau:not([data-anime="true"]) .cadeau-points {
+    display: none;
+  }
+
+  /* On prévient le compositeur : ces couches bougent à chaque frame pendant
+     la scène, et seulement pendant elle. */
+  .cadeau[data-anime="true"] .cadeau-lot,
+  .cadeau[data-anime="true"] .cadeau-couvercle,
+  .cadeau[data-anime="true"] .cadeau-couvercle-ombre,
+  .cadeau[data-anime="true"] .cadeau-legende {
+    will-change: translate, scale, rotate, opacity;
+  }
+
   /* Grain global (~4,5 %) posé sur l'encre pour casser le plat (§6). */
   .grain-overlay {
     position: fixed;
@@ -524,5 +1039,17 @@ body[data-alert="on"] {
   .photo-ring-float {
     animation: ring-float var(--float-d, 9s) var(--ease-standard) infinite;
     animation-delay: var(--float-delay, 0s);
+  }
+}
+
+@keyframes cadeau-fleche {
+  0%,
+  100% {
+    translate: 0 0;
+    opacity: 0.7;
+  }
+  50% {
+    translate: 0 8px;
+    opacity: 1;
   }
 }

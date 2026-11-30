@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
@@ -28,6 +29,13 @@ export function Nav({
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
 
   const active = useScrollSpy(NAV_IDS, navHeight);
+
+  /* Les sections vivent toutes sur l'accueil. Depuis une autre page —
+     /tournois — une ancre nue ne mène nulle part : le lien doit repasser par
+     « / ». Sur l'accueil on garde l'ancre seule, pour que le défilement reste
+     un simple saut d'ancre et que le scroll-spy ne voie pas de navigation. */
+  const surAccueil = usePathname() === "/";
+  const vers = (id: string) => (surAccueil ? `#${id}` : `/#${id}`);
 
   /* La hauteur de nav vit dans le token --nav-h : on la lit au lieu de
      la dupliquer en JS. */
@@ -108,7 +116,7 @@ export function Nav({
               soit 19 px — bien en dessous des 44 px de §12. La nav fait 64 px,
               rien ne bouge à l'écran. */}
           <a
-            href="#top"
+            href={surAccueil ? "#top" : "/"}
             aria-label={`${BRAND.name} ${BRAND.nameAccent} — retour en haut`}
             className="flex min-h-11 items-center"
           >
@@ -127,7 +135,7 @@ export function Nav({
               return (
                 <li key={link.id}>
                   <a
-                    href={`#${link.id}`}
+                    href={vers(link.id)}
                     aria-current={isActive ? "true" : undefined}
                     className={cn(
                       "relative block py-2 text-sm whitespace-nowrap transition-colors",
@@ -225,7 +233,7 @@ export function Nav({
             <li key={link.id}>
               <a
                 ref={index === 0 ? firstLinkRef : undefined}
-                href={`#${link.id}`}
+                href={vers(link.id)}
                 onClick={() => setOpen(false)}
                 className={cn(
                   "block py-2 font-display text-[2.25rem] leading-tight transition-colors",

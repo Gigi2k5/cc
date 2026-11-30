@@ -269,11 +269,15 @@ check(
 
    Les deux boutiques sont listées par leur domaine exact et non par un motif
    large : c'est précisément ce qui ferait tomber ce test si quelqu'un
-   remplaçait une URL de boutique par une autre. */
+   remplaçait une URL de boutique par une autre.
+
+   La billetterie a deux domaines, et c'est voulu : la 3ᵉ édition garde le lien
+   `tike229.ghinel.com` sous lequel elle s'est vendue, la Game Night 4 est sur
+   `tike229.com`. Réécrire l'ancien ferait mentir l'historique. */
 check(
   "aucune sortie du site hors WhatsApp, billetterie et boutiques",
   links.hrefs.every((h) =>
-    /wa\.me|chat\.whatsapp|tike229\.ghinel\.com|comlan-community-pc-solutions\.biggigui\.com|2ghub\.tech|instagram\.com\/comlan_community/.test(h),
+    /wa\.me|chat\.whatsapp|tike229\.(ghinel\.)?com|comlan-community-pc-solutions\.biggigui\.com|2ghub\.tech|instagram\.com\/comlan_community/.test(h),
   ),
   links.hrefs.join(" "),
 );

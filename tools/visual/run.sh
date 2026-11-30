@@ -46,7 +46,24 @@ sleep 1
 if [ -n "${TARGET:-}" ]; then
   echo "  cible externe : $TARGET (pas de serveur local)"
 else
-  npx next start -p "$PORT" > "$OUT/next.log" 2>&1 &
+  # `next start` ne construit rien : sans ce build, le harnais sert le DERNIER
+  # build réussi et vérifie une page qui n'existe plus. Il annonce alors
+  # « tout passe » sur du code supprimé — le pire mode de défaillance possible
+  # pour un filet de sécurité.
+  #
+  # SKIP_BUILD=1 saute l'étape quand on enchaîne plusieurs scripts sur un build
+  # qu'on vient de produire. À n'utiliser qu'en connaissance de cause.
+  if [ "${SKIP_BUILD:-0}" = "1" ]; then
+    echo "  build sauté (SKIP_BUILD=1) — le .next existant est servi tel quel"
+  else
+    echo "  build de production…"
+    if ! npm run build > "$OUT/build.log" 2>&1; then
+      echo "ABANDON : le build a échoué. Voir $OUT/build.log"
+      tail -20 "$OUT/build.log"
+      exit 2
+    fi
+  fi
+  npm run start -- -p "$PORT" > "$OUT/next.log" 2>&1 &
   NEXT_PID=$!
 fi
 
